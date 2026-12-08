@@ -3,7 +3,7 @@ load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load(":determinism_test.bzl", "staging_path_test")
 load(":library_test.bzl", "relative_path_test", "relative_to_test")
-load(":macos_test.bzl", "app_problem_test", "models_pins_test")
+load(":macos_test.bzl", "app_problem_test", "merge_symbols_test", "models_pins_test")
 
 bzl_library(
     name = "private",
@@ -84,6 +84,12 @@ app_problem_test(
 # The 3D model pins of each KiCad version, and the root module's overrides.
 models_pins_test(
     name = "models_pins_test",
+    size = "small",
+)
+
+# @kicad_libs merges KiCad 10's .kicad_symdir libraries into one file each.
+merge_symbols_test(
+    name = "merge_symbols_test",
     size = "small",
 )
 
