@@ -199,7 +199,11 @@ def _fetch_fonts(rctx):
     rctx.file("fonts.conf", _FONTS_CONF)
 
 def _remove_outside_links(rctx, top):
-    """Deletes the links under top that point outside it; a glob fails on them."""
+    """Deletes the links under top that a glob fails on.
+
+    Those that dangle, point outside top, or point at a directory above
+    themselves (a loop).
+    """
     root = str(rctx.path(top).realpath)
     stack = [rctx.path(top)]
 
@@ -208,15 +212,18 @@ def _remove_outside_links(rctx, top):
         if not stack:
             return
         d = stack.pop()
+        dreal = str(d.realpath)
         for p in d.readdir():
-            # A dangling link has no realpath; nothing can read it either.
             if not p.exists:
                 rctx.delete(p)
                 continue
             real = str(p.realpath)
+            is_link = real != dreal + "/" + p.basename
             if real != root and not real.startswith(root + "/"):
                 rctx.delete(p)
-            elif p.is_dir and real == str(p):
+            elif is_link and p.is_dir and (dreal == real or dreal.startswith(real + "/")):
+                rctx.delete(p)
+            elif p.is_dir and not is_link:
                 stack.append(p)
     fail("%s: too many directories" % top)
 
