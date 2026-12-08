@@ -209,6 +209,10 @@ def _remove_outside_links(rctx, top):
             return
         d = stack.pop()
         for p in d.readdir():
+            # A dangling link has no realpath; nothing can read it either.
+            if not p.exists:
+                rctx.delete(p)
+                continue
             real = str(p.realpath)
             if real != root and not real.startswith(root + "/"):
                 rctx.delete(p)
@@ -219,6 +223,9 @@ def _remove_outside_links(rctx, top):
 def _unpack_appimage(rctx, k):
     rctx.download_and_extract(url = k.urls, sha256 = k.sha256, output = "appimage")
     rctx.download(url = _DWARFS.urls, sha256 = _DWARFS.sha256, output = "dwarfs-universal", executable = True)
+
+    # dwarfsextract writes into an existing directory only.
+    rctx.file("kicad/.extract", "")
     res = rctx.execute([
         "./dwarfs-universal",
         "--tool=dwarfsextract",
@@ -228,6 +235,7 @@ def _unpack_appimage(rctx, k):
     ])
     if res.return_code != 0:
         fail("dwarfsextract of %s failed (%d):\n%s" % (k.appimage, res.return_code, res.stderr))
+    rctx.delete("kicad/.extract")
     rctx.delete("appimage")
     rctx.delete("dwarfs-universal")
     for d in _APPIMAGE_DROP:
