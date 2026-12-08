@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Unit tests of the macOS KiCad.app check and the 3D model pins."""
+"""Unit tests of the macOS KiCad.app check, the 3D model pins and the symbol merge."""
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
-load(":extensions.bzl", "macos_app_problem")
+load(":extensions.bzl", "macos_app_problem", "merge_symbol_files")
 load(":models.bzl", "models_pins")
 load(":models_pins.bzl", "MODELS")
 load(":models_pins_gitlab.bzl", "GITLAB_MODELS")
@@ -43,3 +43,19 @@ def _models_pins_impl(ctx):
     return unittest.end(env)
 
 models_pins_test = unittest.make(_models_pins_impl)
+
+_HEAD = '(kicad_symbol_lib\n\t(version 20251024)\n\t(generator "kicad_symbol_editor")\n'
+
+def _merge_symbols_impl(ctx):
+    env = unittest.begin(ctx)
+    a = _HEAD + '\t(symbol "A"\n\t\t(x 1)\n\t)\n)\n'
+    b = _HEAD + '\t(symbol "B"\n\t\t(extends "A")\n\t)\n)\n'
+    asserts.equals(
+        env,
+        _HEAD + '\t(symbol "A"\n\t\t(x 1)\n\t)\n\t(symbol "B"\n\t\t(extends "A")\n\t)\n)\n',
+        merge_symbol_files([a, b]),
+    )
+    return unittest.end(env)
+
+# KiCad 10's one-file-per-symbol libraries merge into one KiCad 9 style file.
+merge_symbols_test = unittest.make(_merge_symbols_impl)
