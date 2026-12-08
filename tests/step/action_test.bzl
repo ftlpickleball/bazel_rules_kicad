@@ -23,7 +23,7 @@ def _step_action_impl(ctx):
 
         # The older names point at the same directory.
         names = sorted([e.split("=", 1)[0] for e in abs_env if e.split("=", 1)[1] == (model_env[0].split("=", 1)[1] if model_env else "")])
-        asserts.equals(env, ["KICAD6_3DMODEL_DIR", "KICAD7_3DMODEL_DIR", "KICAD8_3DMODEL_DIR", "KICAD9_3DMODEL_DIR", "KISYS3DMOD"], names)
+        asserts.equals(env, ["KICAD10_3DMODEL_DIR", "KICAD6_3DMODEL_DIR", "KICAD7_3DMODEL_DIR", "KICAD8_3DMODEL_DIR", "KICAD9_3DMODEL_DIR", "KISYS3DMOD"], names)
         if model_env:
             d = model_env[0].split("=", 1)[1]
             asserts.true(env, d.endswith("/" + ctx.attr.models_dir), "the model directory: %s" % d)

@@ -97,7 +97,7 @@ func TestEpochValueInEachFormat(t *testing.T) {
 
 func TestPDFDateKeepsItsLength(t *testing.T) {
 	ep := time.Unix(0, 0).UTC()
-	for _, old := range []string{"D:20261028233917", "D:20261028233917Z", "D:20261028233917+01'00'", "D:20261028233917-05'30"} {
+	for _, old := range []string{"D:20261028233917", "D:20261028233917Z", "D:20261028233917+01'00'", "D:20261028233917-05'30", "D:2026:12:08:15:01:16"} {
 		n, err := pdfDate(ep, []byte(old))
 		if err != nil || len(n) != len(old) {
 			t.Errorf("%q: got %q, %v", old, n, err)
@@ -200,6 +200,22 @@ func TestReportNestedDateUntouched(t *testing.T) {
 	n, _, err := Normalize([]byte(in), time.Unix(0, 0).UTC())
 	if err != nil || !bytes.Contains(n, []byte(`"date": "keep"`)) || bytes.Contains(n, []byte("2026")) {
 		t.Errorf("got %q %v", n, err)
+	}
+}
+
+// KiCad 10 drops the braces of the drill header and the offset of its dates;
+// the normalized file keeps that form.
+func TestKiCad10Forms(t *testing.T) {
+	epoch := time.Unix(0, 0).UTC()
+	for in, want := range map[string]string{
+		"M48\n; DRILL file KiCad 10.0.8 date 2026-12-08T15:01:49\nM30\n":          "M48\n; DRILL file KiCad 10.0.8 date 1970-01-01T00:00:00\nM30\n",
+		"M48\n; DRILL file {KiCad 9.0.9.1} date 2026-10-28T23:39:20+0100\nM30\n": "M48\n; DRILL file {KiCad 9.0.9.1} date 1970-01-01T00:00:00+0000\nM30\n",
+		"{\n    \"$schema\": \"https://schemas.kicad.org/erc.v1.json\",\n    \"date\": \"2026-12-08T14:54:25\"\n}\n": "{\n    \"$schema\": \"https://schemas.kicad.org/erc.v1.json\",\n    \"date\": \"1970-01-01T00:00:00\"\n}\n",
+	} {
+		got, _, err := Normalize([]byte(in), epoch)
+		if err != nil || string(got) != want {
+			t.Errorf("Normalize(%q) = %q, %v; want %q", in, got, err, want)
+		}
 	}
 }
 

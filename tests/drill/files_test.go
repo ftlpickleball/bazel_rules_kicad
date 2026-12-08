@@ -73,7 +73,8 @@ func TestHeaderAtTheEpoch(t *testing.T) {
 	drl := read(t, filepath.Join(dir(t, *drill), "main.drl"))
 	for _, want := range []string{
 		"M48\n",
-		" date 1970-01-01T00:00:00+0000\n",
+		// KiCad 9 ends it in "+0000", KiCad 10 in nothing.
+		" date 1970-01-01T00:00:00",
 		"; FORMAT={-:-/ absolute / metric / decimal}\n",
 		"; #@! TF.CreationDate,1970-01-01T00:00:00+00:00\n",
 		"METRIC\n",
@@ -109,7 +110,7 @@ func TestSeparateWithMaps(t *testing.T) {
 		"main-NPTH.drl": "TF.FileFunction,NonPlated,",
 	} {
 		mustContain(t, name, read(t, filepath.Join(d, name)),
-			function, " date 1970-01-01T00:00:00+0000\n", epochX2)
+			function, " date 1970-01-01T00:00:00", epochX2)
 	}
 	for _, name := range []string{"main-PTH-drl_map.gbr", "main-NPTH-drl_map.gbr"} {
 		mustContain(t, name, read(t, filepath.Join(d, name)), epochX2)
@@ -123,5 +124,9 @@ func TestPdfMap(t *testing.T) {
 		t.Errorf("outputs %s, want %s", got, want)
 	}
 	pdf := read(t, filepath.Join(d, "main-drl_map.pdf"))
-	mustContain(t, "main-drl_map.pdf", pdf, "%PDF-", "/CreationDate (D:19700101000000")
+	mustContain(t, "main-drl_map.pdf", pdf, "%PDF-")
+	// KiCad 10 writes the PDF date with colons.
+	if !strings.Contains(pdf, "/CreationDate (D:19700101000000") && !strings.Contains(pdf, "/CreationDate (D:1970:01:01:00:00:00") {
+		t.Errorf("main-drl_map.pdf lacks a /CreationDate at the epoch")
+	}
 }

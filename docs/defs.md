@@ -502,7 +502,8 @@ kicad_library(<a href="#kicad_library-name">name</a>, <a href="#kicad_library-de
 Symbol and footprint libraries for KiCad (spec H4).
 
 A symbol library is one `.kicad_sym` file; its nickname is the file name
-without the extension. A footprint library is a `<nickname>.pretty`
+without the extension. KiCad 10 also reads a `<nickname>.kicad_symdir`
+directory of one `.kicad_sym` per symbol; list its files. A footprint library is a `<nickname>.pretty`
 directory; list its `.kicad_mod` files. Files of other kinds in
 `footprints` (a README) are ignored.
 
@@ -515,7 +516,7 @@ kicad_library(
 )
 ```
 
-`@kicad_libs//:standard` holds the KiCad 9 symbol and footprint libraries,
+`@kicad_libs//:standard` holds the symbol and footprint libraries of the KiCad version in use,
 pinned by sha256. Rules that run KiCad on a design generate its
 `sym-lib-table` and `fp-lib-table` from these, with paths relative to the
 project (see `kicad_lib_tables`), so KiCad never reads a library from the
@@ -1104,7 +1105,7 @@ Symbol and footprint libraries, by the nickname KiCad uses for each.
 
 | Name  | Description |
 | :------------- | :------------- |
-| <a id="KicadLibraryInfo-symbols"></a>symbols |  dict: nickname to the `.kicad_sym` File.    |
+| <a id="KicadLibraryInfo-symbols"></a>symbols |  dict: nickname to the `.kicad_sym` File, or to the path of its `.kicad_symdir` directory (KiCad 10), relative to the execution root.    |
 | <a id="KicadLibraryInfo-footprints"></a>footprints |  dict: nickname to the path of its `.pretty` directory, relative to the execution root.    |
 | <a id="KicadLibraryInfo-files"></a>files |  depset of every file of the libraries.    |
 

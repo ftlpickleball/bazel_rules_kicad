@@ -6,7 +6,8 @@ load(":run_tool.bzl", "HELPERS_TOOLCHAIN_TYPE")
 KicadLibraryInfo = provider(
     doc = "Symbol and footprint libraries, by the nickname KiCad uses for each.",
     fields = {
-        "symbols": "dict: nickname to the `.kicad_sym` File.",
+        "symbols": "dict: nickname to the `.kicad_sym` File, or to the path of " +
+                   "its `.kicad_symdir` directory (KiCad 10), relative to the execution root.",
         "footprints": "dict: nickname to the path of its `.pretty` directory, " +
                       "relative to the execution root.",
         "files": "depset of every file of the libraries.",
@@ -55,7 +56,11 @@ def _kicad_library_impl(ctx):
     footprints = dict(deps.footprints)
     transitive = [deps.files]
     for f in ctx.files.symbols:
-        _merge(symbols, _nickname(f.path, ".kicad_sym"), f, "symbol", ctx.label)
+        if f.dirname.endswith(".kicad_symdir"):
+            # KiCad 10's form: the library is a directory of one file per symbol.
+            _merge(symbols, _nickname(f.dirname, ".kicad_symdir"), f.dirname, "symbol", ctx.label)
+        else:
+            _merge(symbols, _nickname(f.path, ".kicad_sym"), f, "symbol", ctx.label)
     mods = [f for f in ctx.files.footprints if f.extension == "kicad_mod"]
     if ctx.files.footprints and not mods:
         fail("%s: footprints has no .kicad_mod file" % ctx.label)
@@ -72,7 +77,8 @@ kicad_library = rule(
     doc = """Symbol and footprint libraries for KiCad (spec H4).
 
 A symbol library is one `.kicad_sym` file; its nickname is the file name
-without the extension. A footprint library is a `<nickname>.pretty`
+without the extension. KiCad 10 also reads a `<nickname>.kicad_symdir`
+directory of one `.kicad_sym` per symbol; list its files. A footprint library is a `<nickname>.pretty`
 directory; list its `.kicad_mod` files. Files of other kinds in
 `footprints` (a README) are ignored.
 
@@ -85,7 +91,7 @@ kicad_library(
 )
 ```
 
-`@kicad_libs//:standard` holds the KiCad 9 symbol and footprint libraries,
+`@kicad_libs//:standard` holds the symbol and footprint libraries of the KiCad version in use,
 pinned by sha256. Rules that run KiCad on a design generate its
 `sym-lib-table` and `fp-lib-table` from these, with paths relative to the
 project (see `kicad_lib_tables`), so KiCad never reads a library from the
@@ -160,7 +166,7 @@ def write_lib_tables(ctx, info, project_dir, sym_table, fp_table):
     """
     ctx.actions.write(sym_table, _table(
         "sym_lib_table",
-        {n: f.path for n, f in info.symbols.items()},
+        {n: f if type(f) == "string" else f.path for n, f in info.symbols.items()},
         project_dir,
     ))
     ctx.actions.write(fp_table, _table("fp_lib_table", info.footprints, project_dir))

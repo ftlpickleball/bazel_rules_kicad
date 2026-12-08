@@ -58,7 +58,9 @@ the change.
   `//docs` and development tools in `//tools`.
 * **Documentation is generated.** After changing a `.bzl` file, run
   `bazel run //docs:update_docs`; `bazel test //...` fails until then.
-* **Linux x86_64 only** in v1.
+* **Linux x86_64 and macOS** in v1. macOS runs the host's KiCad.app, the
+  one host install allowed; a missing or wrong-version app skips KiCad
+  targets, never fails them.
 * **One test package per rule.** A rule's tests live in `tests/<rule>/`,
   and its e2e checks in `integration/e2e/<rule>/`; `tests/design` and
   `integration/e2e` hold the designs and the tests of `kicad_schematic`

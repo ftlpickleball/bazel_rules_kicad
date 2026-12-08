@@ -46,7 +46,7 @@ helpers_toolchain(
     tablecheck = "//kicad/private/tablecheck",
 )
 
-# The helpers run on Linux x86_64 only in v1 (spec P1). The outputs of the
+# The helpers run on Linux x86_64 and macOS (spec P1). The outputs of the
 # rules are files for any platform, so the target platform is not
 # constrained here; :unsupported below checks other hosts at analysis time.
 toolchain(
@@ -55,6 +55,13 @@ toolchain(
         "@platforms//os:linux",
         "@platforms//cpu:x86_64",
     ],
+    toolchain = ":helpers_impl",
+    toolchain_type = "//kicad:helpers_toolchain_type",
+)
+
+toolchain(
+    name = "helpers_macos",
+    exec_compatible_with = ["@platforms//os:macos"],
     toolchain = ":helpers_impl",
     toolchain_type = "//kicad:helpers_toolchain_type",
 )
@@ -109,6 +116,14 @@ toolchain(
     toolchain_type = "//kicad:normalize_toolchain_type",
 )
 
+toolchain(
+    name = "normalize_macos",
+    exec_compatible_with = ["@platforms//os:macos"],
+    target_settings = [":stub_off"],
+    toolchain = ":normalize_impl",
+    toolchain_type = "//kicad:normalize_toolchain_type",
+)
+
 normalize_toolchain(
     name = "normalize_stub_impl",
     normalize = "//kicad/private/stub",
@@ -139,6 +154,43 @@ toolchain(
     ],
     target_settings = [":stub_off"],
     toolchain = ":freerouting_impl",
+    toolchain_type = "//kicad:freerouting_toolchain_type",
+)
+
+# The same jar on rules_java's macOS JDKs, one per CPU.
+freerouting_toolchain(
+    name = "freerouting_macos_aarch64_impl",
+    jar = "@freerouting//:freerouting.jar",
+    java_runtime = "@remotejdk25_macos_aarch64//:jdk",
+    version = FREEROUTING_VERSION,
+)
+
+toolchain(
+    name = "freerouting_macos_aarch64",
+    exec_compatible_with = [
+        "@platforms//os:macos",
+        "@platforms//cpu:aarch64",
+    ],
+    target_settings = [":stub_off"],
+    toolchain = ":freerouting_macos_aarch64_impl",
+    toolchain_type = "//kicad:freerouting_toolchain_type",
+)
+
+freerouting_toolchain(
+    name = "freerouting_macos_x86_64_impl",
+    jar = "@freerouting//:freerouting.jar",
+    java_runtime = "@remotejdk25_macos//:jdk",
+    version = FREEROUTING_VERSION,
+)
+
+toolchain(
+    name = "freerouting_macos_x86_64",
+    exec_compatible_with = [
+        "@platforms//os:macos",
+        "@platforms//cpu:x86_64",
+    ],
+    target_settings = [":stub_off"],
+    toolchain = ":freerouting_macos_x86_64_impl",
     toolchain_type = "//kicad:freerouting_toolchain_type",
 )
 

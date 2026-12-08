@@ -6,6 +6,7 @@
 # which also fails on any unconnected item; the DSN must carry the rules'
 # clearance and track width; the routing must be deterministic and use
 # only tools from toolchains.
+load("@kicad_toolchains//:version.bzl", "KICAD_VERSION")
 load("//kicad:defs.bzl", "determinism_test", "golden_test", "kicad_autoroute", "kicad_drc_test", "kicad_pcb", "kicad_render", "swap_test")
 load(":action_test.bzl", "autoroute_action_test", "autoroute_no_rules_action_test", "autoroute_options_action_test")
 
@@ -54,7 +55,8 @@ golden_test(
     name = "dsn_test",
     size = "small",
     src = ":dsn",
-    golden = "expected.dsn",
+    # The DSN names the KiCad that wrote it.
+    golden = "expected_%s.dsn" % KICAD_VERSION,
 )
 
 filegroup(

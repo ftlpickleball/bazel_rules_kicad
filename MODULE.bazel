@@ -29,7 +29,7 @@ bazel_dep(name = "rules_bittorrent", version = "2.1.1")
 bazel_dep(name = "rules_java", version = "9.3.0")
 
 java_toolchains = use_extension("@rules_java//java:extensions.bzl", "toolchains")
-use_repo(java_toolchains, "remotejdk25_linux")
+use_repo(java_toolchains, "remotejdk25_linux", "remotejdk25_macos", "remotejdk25_macos_aarch64")
 
 go_deps = use_extension("@gazelle//:extensions.bzl", "go_deps")
 go_deps.from_file(go_mod = "//:go.mod")
@@ -38,7 +38,8 @@ use_repo(go_deps, "com_github_srwiley_oksvg", "com_github_srwiley_rasterx")
 # The helpers toolchain, which every rule that runs a tool needs.
 register_toolchains(
     "//kicad/toolchains:helpers",
-    # Last, so it is picked only off Linux x86_64 (spec P1).
+    "//kicad/toolchains:helpers_macos",
+    # Last, so it is picked only off Linux x86_64 and macOS (spec P1).
     "//kicad/toolchains:unsupported",
 )
 
@@ -52,9 +53,12 @@ register_toolchains(
     "//kicad/toolchains:kicad_stub",
     # The normalizer and its stand-in.
     "//kicad/toolchains:normalize",
+    "//kicad/toolchains:normalize_macos",
     "//kicad/toolchains:normalize_stub",
     # Freerouting, for kicad_autoroute, and its stand-in.
     "//kicad/toolchains:freerouting",
+    "//kicad/toolchains:freerouting_macos_aarch64",
+    "//kicad/toolchains:freerouting_macos_x86_64",
     "//kicad/toolchains:freerouting_stub",
 )
 
