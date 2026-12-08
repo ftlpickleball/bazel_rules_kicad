@@ -131,6 +131,19 @@ func layout(l string) func(time.Time, []byte) ([]byte, error) {
 	return func(t time.Time, _ []byte) ([]byte, error) { return []byte(t.Format(l)), nil }
 }
 
+// isoDate keeps the old value's form: KiCad 9 writes an offset ("+0100"),
+// KiCad 10 none.
+var isoOffset = regexp.MustCompile(`[+-]\d{4}$`)
+
+func isoDate(t time.Time, old []byte) ([]byte, error) {
+	if isoOffset.Match(old) {
+		return []byte(t.Format("2006-01-02T15:04:05+0000")), nil
+	}
+	return []byte(t.Format("2006-01-02T15:04:05")), nil
+}
+
+var kicad10PDFDate = regexp.MustCompile(`^D:\d{4}(:\d{2}){5}$`)
+
 // pdfDate keeps the length of the old value: PDF readers find objects by
 // byte offset, so the file must not grow or shrink.
 func pdfDate(t time.Time, old []byte) ([]byte, error) {
@@ -147,6 +160,8 @@ func pdfDate(t time.Time, old []byte) ([]byte, error) {
 		return []byte(base + "+00'00'"), nil
 	case len(old) == len(base)+6: // D:YYYYMMDDHHmmSS+HH'mm
 		return []byte(base + "+00'00"), nil
+	case kicad10PDFDate.Match(old): // KiCad 10's schematic PDFs: D:YYYY:MM:DD:HH:mm:SS
+		return []byte(t.Format("D:2006:01:02:15:04:05")), nil
 	}
 	return nil, fmt.Errorf("a PDF date of an unknown form: %q", old)
 }
@@ -158,7 +173,8 @@ var rules = map[Format][]rule{
 		{re: regexp.MustCompile(`(G04 Created by KiCad \([^)]*\) date )([^*]*)(\*)`), stamp: layout("2006-01-02 15:04:05")},
 	},
 	Drill: {
-		{re: regexp.MustCompile(`(; DRILL file \{[^}]*\} date )([^\r\n]*)(\r?\n)`), stamp: layout("2006-01-02T15:04:05+0000"), needed: true},
+		// KiCad 9: "{KiCad 9.0.9}"; KiCad 10: "KiCad 10.0.8".
+		{re: regexp.MustCompile(`(; DRILL file (?:\{[^}]*\}|KiCad \S+) date )([^\r\n]*)(\r?\n)`), stamp: isoDate, needed: true},
 		{re: regexp.MustCompile(`(; #@! TF\.CreationDate,)([^\r\n]*)(\r?\n)`), stamp: layout("2006-01-02T15:04:05+00:00")},
 	},
 	Job: {
@@ -174,14 +190,14 @@ var rules = map[Format][]rule{
 	Report: {
 		// The top-level key only: KiCad indents by 4, so keys of nested
 		// objects start at 8 or more.
-		{re: regexp.MustCompile(`(?m)(^    "date":\s*")([^"]*)(")`), stamp: layout("2006-01-02T15:04:05+0000"), needed: true},
+		{re: regexp.MustCompile(`(?m)(^    "date":\s*")([^"]*)(")`), stamp: isoDate, needed: true},
 	},
 	Netlist: {
 		// The (design ...) header: (source "...") then (date "..."). The
 		// title blocks have dates of their own, the designer's; they stay.
 		// Quoted strings may hold backslash escapes.
 		{re: regexp.MustCompile(`(\(design\s+\(source\s+")((?:[^"\\]|\\.)*)(")`), stamp: base, needed: true, path: true},
-		{re: regexp.MustCompile(`(\(design\s+\(source\s+"(?:[^"\\]|\\.)*"\)\s+\(date\s+")([^"]*)(")`), stamp: layout("2006-01-02T15:04:05+0000"), needed: true},
+		{re: regexp.MustCompile(`(\(design\s+\(source\s+"(?:[^"\\]|\\.)*"\)\s+\(date\s+")([^"]*)(")`), stamp: isoDate, needed: true},
 		// Only a library's path, not text elsewhere that looks like one.
 		{re: regexp.MustCompile(`(\(library\s+\(logical\s+"(?:[^"\\]|\\.)*"\)\s+\(uri\s+")((?:[^"\\]|\\.)*)(")`), stamp: base, path: true},
 	},
@@ -193,7 +209,7 @@ var rules = map[Format][]rule{
 // stampRe is what every time stamp KiCad writes looks like: a year, then
 // digits and separators. A match whose time stamp is not of this form is
 // left for an error rather than replaced blindly.
-var stampRe = regexp.MustCompile(`^(D:)?\d{4}[-/]?\d{2}[-/]?\d{2}[T ]?\d{2}:?\d{2}:?\d{2}([+-]\d{2}'?:?\d{2}'?|Z)?$`)
+var stampRe = regexp.MustCompile(`^(D:)?\d{4}[-/:]?\d{2}[-/:]?\d{2}[T :]?\d{2}:?\d{2}:?\d{2}([+-]\d{2}'?:?\d{2}'?|Z)?$`)
 
 // Normalize returns b with its time stamps replaced by t.
 func Normalize(b []byte, t time.Time) ([]byte, Format, error) {

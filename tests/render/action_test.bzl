@@ -61,7 +61,7 @@ def _render_action_impl(ctx):
             if model_env:
                 d = model_env[0].split("=", 1)[1]
                 names = sorted([e.split("=", 1)[0] for e in abs_env if e.split("=", 1)[1] == d])
-                asserts.equals(env, ["KICAD6_3DMODEL_DIR", "KICAD7_3DMODEL_DIR", "KICAD8_3DMODEL_DIR", "KICAD9_3DMODEL_DIR", "KISYS3DMOD"], names)
+                asserts.equals(env, ["KICAD10_3DMODEL_DIR", "KICAD6_3DMODEL_DIR", "KICAD7_3DMODEL_DIR", "KICAD8_3DMODEL_DIR", "KICAD9_3DMODEL_DIR", "KISYS3DMOD"], names)
                 asserts.true(env, d.endswith("/" + ctx.attr.models_dir), "the model directory: %s" % d)
                 want = d + "/Fake_Lib.3dshapes/part.step"
                 asserts.true(env, want in [f.path for f in render.inputs.to_list()], "%s among the inputs" % want)

@@ -72,8 +72,9 @@ helpers_toolchain = rule(
 )
 
 UNSUPPORTED_PLATFORM_MESSAGE = (
-    "hdlf_rules_kicad v1 supports only Linux x86_64 hosts (@platforms//os:linux, " +
-    "@platforms//cpu:x86_64). This build's execution platform is another one. " +
+    "hdlf_rules_kicad v1 supports only Linux x86_64 and macOS hosts (@platforms//os:linux " +
+    "with @platforms//cpu:x86_64, or @platforms//os:macos). This build's execution " +
+    "platform is another one. " +
     "See https://github.com/filmil/bazel_rules_kicad#using-it"
 )
 

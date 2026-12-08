@@ -3,7 +3,7 @@
 
 This checks the message on the fallback toolchain target itself. That
 Bazel resolves to it on another host is checked by a CI step that builds
-with --host_platform set to //tests/platform:macos_arm64: an analysis test
+with --host_platform set to //tests/platform:linux_arm64: an analysis test
 cannot, because under expect_failure the fallback's failure becomes a
 target without ToolchainInfo, and toolchain resolution then aborts the
 build.
@@ -13,7 +13,7 @@ load("@bazel_skylib//lib:unittest.bzl", "analysistest", "asserts")
 
 def _fails_with_message_impl(ctx):
     env = analysistest.begin(ctx)
-    asserts.expect_failure(env, "hdlf_rules_kicad v1 supports only Linux x86_64 hosts")
+    asserts.expect_failure(env, "hdlf_rules_kicad v1 supports only Linux x86_64 and macOS hosts")
     return analysistest.end(env)
 
 fallback_fails_test = analysistest.make(

@@ -3,6 +3,7 @@ load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 load("@bazel_skylib//rules:common_settings.bzl", "string_flag")
 load(":determinism_test.bzl", "staging_path_test")
 load(":library_test.bzl", "relative_path_test", "relative_to_test")
+load(":macos_test.bzl", "app_problem_test", "models_pins_test")
 
 bzl_library(
     name = "private",
@@ -23,6 +24,7 @@ bzl_library(
         "layers.bzl",
         "library.bzl",
         "models_pins.bzl",
+        "models_pins_gitlab.bzl",
         "netlist.bzl",
         "normalize.bzl",
         "pos.bzl",
@@ -70,6 +72,18 @@ relative_path_test(
 # outputs must not climb out of the staging directory).
 staging_path_test(
     name = "staging_path_test",
+    size = "small",
+)
+
+# macOS: what the warning says when KiCad.app is missing or the wrong version.
+app_problem_test(
+    name = "app_problem_test",
+    size = "small",
+)
+
+# The 3D model pins of each KiCad version, and the root module's overrides.
+models_pins_test(
+    name = "models_pins_test",
     size = "small",
 )
 

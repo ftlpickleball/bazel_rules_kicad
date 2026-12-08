@@ -99,7 +99,9 @@ func TestPaths(t *testing.T) {
 	}
 	models := stage(t, "Lib.3dshapes/dir.step/x", "loose.step")
 	for _, c := range []struct{ model, want string }{
-		{"${KICAD10_3DMODEL_DIR}/Lib.3dshapes/a.step", `model "${KICAD10_3DMODEL_DIR}/Lib.3dshapes/a.step" is under neither ${KICAD9_3DMODEL_DIR} nor the project, so the build cannot give it`},
+		{"${KICAD11_3DMODEL_DIR}/Lib.3dshapes/a.step", `model "${KICAD11_3DMODEL_DIR}/Lib.3dshapes/a.step" is under neither ${KICAD9_3DMODEL_DIR} nor the project, so the build cannot give it`},
+		// KiCad 10's footprints name its own variable.
+		{"${KICAD10_3DMODEL_DIR}/Lib.3dshapes/a.step", "${KICAD10_3DMODEL_DIR}/Lib.3dshapes/a.step not found; add @kicad_models//:Lib (or your own Lib.3dshapes) to models, or check that the library has this file"},
 		{"/home/me/odd.step", `model "/home/me/odd.step" is under neither ${KICAD9_3DMODEL_DIR} nor the project, so the build cannot give it`},
 		{"${KICAD9_3DMODEL_DIR}/../escape.step", `model "${KICAD9_3DMODEL_DIR}/../escape.step" leaves the model directory`},
 		{"../escape.step", `model "../escape.step" leaves the project directory`},

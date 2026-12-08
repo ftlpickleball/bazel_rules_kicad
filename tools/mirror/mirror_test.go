@@ -39,6 +39,24 @@ func readManifest(t *testing.T) *Manifest {
 // release URL of this repository there is an asset of the manifest with
 // the same sha256, and every other URL there is the upstream of one.
 // Then the manifest and the extension cannot drift apart.
+// unmirrored reports a URL that extensions.bzl may name with no mirror: the
+// KiCad 10 inputs, each pinned by sha256 at its own source, and the macOS
+// download page that a warning names.
+func unmirrored(url string) bool {
+	for _, p := range []string{
+		"https://github.com/mhx/dwarfs/releases/download/",
+		"https://kicad-downloads.s3.cern.ch/appimage/stable/kicad-10.",
+		"https://gitlab.com/kicad/libraries/kicad-symbols/-/archive/10.",
+		"https://gitlab.com/kicad/libraries/kicad-footprints/-/archive/10.",
+		"https://www.kicad.org/download/macos/",
+	} {
+		if strings.HasPrefix(url, p) {
+			return true
+		}
+	}
+	return false
+}
+
 func TestManifestMatchesExtension(t *testing.T) {
 	m := readManifest(t)
 	bzl, err := os.ReadFile("../../kicad/private/extensions.bzl")
@@ -77,6 +95,8 @@ func TestManifestMatchesExtension(t *testing.T) {
 		case strings.Contains(url, "dejavu-fonts"):
 			// The fonts come from their own releases on GitHub, which
 			// keep their bytes; they are not mirrored.
+		case unmirrored(url):
+			// KiCad 10 inputs, fetched from their own source by sha256.
 		case !upstream[url]:
 			t.Errorf("extensions.bzl fetches %s, which is not the upstream of a mirrored asset", url)
 		}
