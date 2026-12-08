@@ -347,7 +347,7 @@ kicad_library(
 
 kicad_library(
     name = "symbols",
-    symbols = glob(["{symbols}"], allow_empty = False),
+    symbols = glob(["symbols/*.kicad_sym"], allow_empty = False),
 )
 
 kicad_library(
@@ -355,6 +355,39 @@ kicad_library(
     footprints = glob(["footprints/*.pretty/*.kicad_mod"], allow_empty = False),
 )
 """
+
+def merge_symbol_files(texts):
+    """One library from the texts of a KiCad 10 .kicad_symdir's files.
+
+    Args:
+      texts: each file's text: a header, its (symbol ...), then ")".
+
+    Returns:
+      The header of the first, every symbol, and ")".
+    """
+    header = None
+    bodies = []
+    for t in texts:
+        i = t.find("\n\t(symbol ")
+        j = t.rstrip().rfind(")")
+        if i < 0 or j < i:
+            fail("not a one-symbol KiCad library: %r" % t[:80])
+        if header == None:
+            header = t[:i + 1]
+        bodies.append(t[i + 1:j].rstrip("\n") + "\n")
+    if header == None:
+        fail("empty .kicad_symdir")
+    return header + "".join(bodies) + ")\n"
+
+def _merge_symdir(rctx, d):
+    """Writes <lib>.kicad_sym from <lib>.kicad_symdir, as KiCad's installer does.
+
+    One file per library keeps @kicad_libs at hundreds of files, not tens of thousands.
+    """
+    files = sorted([p for p in d.readdir() if p.basename.endswith(".kicad_sym")], key = lambda p: p.basename)
+    lib = d.basename[:-len(".kicad_symdir")]
+    rctx.file("symbols/%s.kicad_sym" % lib, merge_symbol_files([rctx.read(p) for p in files]))
+    rctx.delete(d)
 
 def _kicad_libs_repo_impl(rctx):
     libs = _LIBS[rctx.attr.version]
@@ -367,12 +400,10 @@ def _kicad_libs_repo_impl(rctx):
             output = kind,
         )
 
-    # KiCad 9 ships one file per symbol library; KiCad 10 one directory.
-    symdir = [p for p in rctx.path("symbols").readdir() if p.basename.endswith(".kicad_symdir")]
-    rctx.file("BUILD.bazel", _LIBS_BUILD.format(
-        version = rctx.attr.version,
-        symbols = "symbols/*.kicad_symdir/*.kicad_sym" if symdir else "symbols/*.kicad_sym",
-    ))
+    for d in rctx.path("symbols").readdir():
+        if d.basename.endswith(".kicad_symdir"):
+            _merge_symdir(rctx, d)
+    rctx.file("BUILD.bazel", _LIBS_BUILD.format(version = rctx.attr.version))
 
 _kicad_libs_repo = repository_rule(
     implementation = _kicad_libs_repo_impl,
