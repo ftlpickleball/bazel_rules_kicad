@@ -14,9 +14,9 @@ fallback_fails_test(
 # A host that hdlf_rules_kicad v1 does not support, for the CI step that builds
 # with --host_platform set to it and expects the message above.
 platform(
-    name = "macos_arm64",
+    name = "linux_arm64",
     constraint_values = [
-        "@platforms//os:macos",
+        "@platforms//os:linux",
         "@platforms//cpu:aarch64",
     ],
 )

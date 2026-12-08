@@ -11,7 +11,7 @@
 // the model, prints nothing about it, and exits 0. So this reads the
 // board instead. Each footprint's shown (model "...") must be a file:
 //
-//   - under ${KICAD6_3DMODEL_DIR} to ${KICAD9_3DMODEL_DIR} or
+//   - under ${KICAD6_3DMODEL_DIR} to ${KICAD10_3DMODEL_DIR} or
 //     ${KISYS3DMOD}, the variables kicad_render sets: in DIR, where it
 //     staged the libraries;
 //   - under ${KIPRJMOD}, or a relative path: next to the board, where
@@ -37,7 +37,7 @@ import (
 )
 
 // The variables kicad_render sets (stage_models.bzl's MODEL_DIR_VARS).
-var modelDir = regexp.MustCompile(`^\$\{(KICAD[6-9]_3DMODEL_DIR|KISYS3DMOD)\}/(.+)$`)
+var modelDir = regexp.MustCompile(`^\$\{(KICAD(?:[6-9]|10)_3DMODEL_DIR|KISYS3DMOD)\}/(.+)$`)
 
 var projectDir = regexp.MustCompile(`^\$\{KIPRJMOD\}/(.+)$`)
 

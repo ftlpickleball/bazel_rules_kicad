@@ -12,7 +12,16 @@ BOM, Gerbers, drill, position, STEP, schematic and board renders).
 Every tool comes from a Bazel toolchain, so nothing needs to be installed
 on the machine, and two builds give byte-identical outputs.
 
-Only Linux x86_64 hosts are supported.
+Linux x86_64 and macOS hosts are supported. On Linux the build fetches
+KiCad. On macOS it uses the host's KiCad.app (default
+`/Applications/KiCad/KiCad.app`, or `--repo_env=KICAD_APP=<path>`), whose
+version must equal the build's; without it, every target that runs KiCad
+is skipped, with a warning that says what to install.
+
+KiCad 9.0.9 is the default; 10.0.8 is the other choice. Pick it with
+`kicad.toolchain(version = "10.0.8")` (and `models.version(version =
+"10.0.8")`) in the root module, or `--repo_env=HDLF_KICAD_VERSION=10.0.8`,
+which wins over both.
 
 ## Using it
 
@@ -305,6 +314,16 @@ versions, sources and licenses:
   repository's release `prebuilt-kicad-9.0.9.1` hosts the tarball; its
   notes give the AppImage's sha256. The AppImage bundles the libraries KiCad needs
   (wxWidgets 3.3, Python 3.11 and others), each under its own license.
+* KiCad 10.0.8, the same license: on Linux the official lite AppImage
+  tarball
+  (https://kicad-downloads.s3.cern.ch/appimage/stable/kicad-10.0.8-x86_64-lite.AppImage.tar),
+  pinned by sha256 and unpacked at fetch time without running it. On
+  macOS nothing is downloaded: the build uses the host's KiCad.app.
+* DwarFS 0.15.10's static `dwarfs-universal`
+  (https://github.com/mhx/dwarfs): GPL-3.0. It extracts the KiCad 10
+  AppImage's filesystem at fetch time.
+* KiCad's symbol and footprint libraries 10.0.8, GitLab's archives,
+  pinned by sha256; the same license as 9.0.9's below. No mirror.
 * KiCad's symbol and footprint libraries 9.0.9
   (https://gitlab.com/kicad/libraries/kicad-symbols,
   https://gitlab.com/kicad/libraries/kicad-footprints), as `@kicad_libs`:
@@ -319,7 +338,9 @@ versions, sources and licenses:
   the KiCad libraries exception. Each library's archive carries the
   upstream `LICENSE.md`, and so does the directory it is served from.
   Fetched only when a build names a library in `models` of
-  `kicad_step` or `kicad_render`.
+  `kicad_step` or `kicad_render`. KiCad 10.0.8's come from GitLab's
+  archive of each library alone, pinned by integrity; those archives
+  carry no `LICENSE.md`.
 * rain 2.2.1 (https://github.com/cenkalti/rain), the BitTorrent client
   that rules_bittorrent 2.1.1 runs to fetch the 3D models: MIT. Fetched
   only with the 3D models.
@@ -330,7 +351,8 @@ versions, sources and licenses:
   under its own license (the jar's `META-INF`). Fetched only when a build
   routes a board.
 * Azul Zulu JDK 25 (https://www.azul.com/downloads/), the Java runtime of
-  Freerouting, as rules_java's `remotejdk25_linux`: GPL-2.0 with the
+  Freerouting, as rules_java's `remotejdk25_linux`, `remotejdk25_macos`
+  and `remotejdk25_macos_aarch64`: GPL-2.0 with the
   Classpath Exception. rules_java pins and fetches it, only when a build
   routes a board.
 * The Go SDK (go1.26.7 with rules_go 0.64.2, https://go.dev): BSD-3-Clause.

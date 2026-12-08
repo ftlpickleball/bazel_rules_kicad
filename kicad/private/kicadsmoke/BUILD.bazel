@@ -3,6 +3,7 @@
 # The KiCad toolchain resolves, and kicad-cli runs through run_tool with a
 # private home and no host KiCad (issue #10). It lives under private/
 # because its rule uses run_tool.
+load("@kicad_toolchains//:version.bzl", "KICAD_VERSION")
 load("//kicad:defs.bzl", "determinism_test", "golden_test", "swap_test")
 load(":env.bzl", "kicad_env")
 load(":erc.bzl", "kicad_erc_report")
@@ -10,11 +11,12 @@ load(":version.bzl", "kicad_version")
 
 kicad_version(name = "version")
 
+# What kicad-cli reports equals the version the build picked.
 golden_test(
     name = "version_test",
     size = "small",
     src = ":version",
-    golden = "expected_version.txt",
+    golden = "expected_version_%s.txt" % KICAD_VERSION,
 )
 
 # Under the stub toolchain, the output comes from the stub.

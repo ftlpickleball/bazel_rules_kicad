@@ -96,7 +96,9 @@ def _zone(board, layers, pts, name, rule_area=False):
         outline.Append(pcbnew.FromMM(x), pcbnew.FromMM(y))
     if rule_area:
         zone.SetIsRuleArea(True)
-        zone.SetDoNotAllowCopperPour(True)
+        # KiCad 10 renamed the setter.
+        no_pour = getattr(zone, "SetDoNotAllowZoneFills", None) or zone.SetDoNotAllowCopperPour
+        no_pour(True)
     board.Add(zone)
     return zone
 
