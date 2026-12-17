@@ -2,20 +2,37 @@
 """Unit tests of the macOS KiCad.app check, the 3D model pins and the symbol merge."""
 
 load("@bazel_skylib//lib:unittest.bzl", "asserts", "unittest")
-load(":extensions.bzl", "macos_app_problem", "merge_symbol_files")
+load(":extensions.bzl", "macos_app_check", "merge_symbol_files")
 load(":models.bzl", "models_pins")
 load(":models_pins.bzl", "MODELS")
 load(":models_pins_gitlab.bzl", "GITLAB_MODELS")
 
 def _app_problem_impl(ctx):
     env = unittest.begin(ctx)
-    asserts.equals(env, None, macos_app_problem("10.0.8", "10.0.8"))
-    missing = macos_app_problem("10.0.8", None)
-    asserts.true(env, "KiCad 10.0.8 is not installed" in missing, missing)
-    asserts.true(env, "https://www.kicad.org/download/macos/" in missing, missing)
-    asserts.true(env, "--repo_env=KICAD_APP" in missing, missing)
-    wrong = macos_app_problem("9.0.9", "10.0.8")
-    asserts.true(env, "KiCad.app is 10.0.8, but this build wants 9.0.9" in wrong, wrong)
+
+    # Equal: runs, no warning.
+    equal = macos_app_check("10.0.8", "10.0.8")
+    asserts.false(env, equal.skip)
+    asserts.equals(env, None, equal.message)
+
+    # No app: skipped, says what to install.
+    missing = macos_app_check("10.0.8", None)
+    asserts.true(env, missing.skip)
+    asserts.true(env, "KiCad 10.0.8 is not installed" in missing.message, missing.message)
+    asserts.true(env, "https://www.kicad.org/download/macos/" in missing.message, missing.message)
+    asserts.true(env, "--repo_env=KICAD_APP" in missing.message, missing.message)
+
+    # Patch drift, either way: runs, with a warning.
+    for want, found in [("10.0.8", "10.0.9"), ("10.0.9", "10.0.8")]:
+        drift = macos_app_check(want, found)
+        asserts.false(env, drift.skip, found)
+        asserts.true(env, "KiCad.app is %s, but this build wants %s; same 10.0, so it runs" % (found, want) in drift.message, drift.message)
+
+    # Minor or major mismatch, or an unreadable version: skipped.
+    for want, found in [("10.0.8", "10.1.0"), ("9.0.9", "10.0.8"), ("10.0.8", "9.0.8"), ("10.0.8", "10"), ("10.0.8", "")]:
+        wrong = macos_app_check(want, found)
+        asserts.true(env, wrong.skip, found)
+        asserts.true(env, "KiCad.app is %s, but this build wants %s. Install" % (found, want) in wrong.message, wrong.message)
     return unittest.end(env)
 
 app_problem_test = unittest.make(_app_problem_impl)
