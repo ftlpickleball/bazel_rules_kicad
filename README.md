@@ -15,10 +15,11 @@ on the machine, and two builds give byte-identical outputs.
 Linux x86_64 and macOS hosts are supported. On Linux the build fetches
 KiCad. On macOS it uses the host's KiCad.app (default
 `/Applications/KiCad/KiCad.app`, or `--repo_env=KICAD_APP=<path>`), whose
-version must equal the build's; without it, every target that runs KiCad
-is skipped, with a warning that says what to install.
+major.minor must equal the build's; a patch difference runs with a
+warning. Without it, every target that runs KiCad is skipped, with a
+warning that says what to install.
 
-KiCad 9.0.9 is the default; 10.0.8 is the other choice. Pick it with
+KiCad 9.0.9 is the default; 10.0.8 and 10.0.9 are the other choices. Pick one with
 `kicad.toolchain(version = "10.0.8")` (and `models.version(version =
 "10.0.8")`) in the root module, or `--repo_env=HDLF_KICAD_VERSION=10.0.8`,
 which wins over both.
@@ -314,15 +315,16 @@ versions, sources and licenses:
   repository's release `prebuilt-kicad-9.0.9.1` hosts the tarball; its
   notes give the AppImage's sha256. The AppImage bundles the libraries KiCad needs
   (wxWidgets 3.3, Python 3.11 and others), each under its own license.
-* KiCad 10.0.8, the same license: on Linux the official lite AppImage
-  tarball
-  (https://kicad-downloads.s3.cern.ch/appimage/stable/kicad-10.0.8-x86_64-lite.AppImage.tar),
+* KiCad 10.0.8 and 10.0.9, the same license: on Linux the official lite
+  AppImage tarballs
+  (https://kicad-downloads.s3.cern.ch/appimage/stable/kicad-10.0.8-x86_64-lite.AppImage.tar,
+  https://kicad-downloads.s3.cern.ch/appimage/stable/kicad-10.0.9-x86_64-lite.AppImage.tar),
   pinned by sha256 and unpacked at fetch time without running it. On
   macOS nothing is downloaded: the build uses the host's KiCad.app.
 * DwarFS 0.15.10's static `dwarfs-universal`
   (https://github.com/mhx/dwarfs): GPL-3.0. It extracts the KiCad 10
   AppImage's filesystem at fetch time.
-* KiCad's symbol and footprint libraries 10.0.8, GitLab's archives,
+* KiCad's symbol and footprint libraries 10.0.8 and 10.0.9, GitLab's archives,
   pinned by sha256; the same license as 9.0.9's below. No mirror.
 * KiCad's symbol and footprint libraries 9.0.9
   (https://gitlab.com/kicad/libraries/kicad-symbols,
