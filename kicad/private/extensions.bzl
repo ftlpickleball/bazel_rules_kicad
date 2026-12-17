@@ -19,6 +19,12 @@ _KICAD = {
         strip_prefix = "",
         appimage = "kicad-10.0.8-x86_64-lite.AppImage",
     ),
+    "10.0.9": struct(
+        urls = ["https://kicad-downloads.s3.cern.ch/appimage/stable/kicad-10.0.9-x86_64-lite.AppImage.tar"],
+        sha256 = "3a6e39b5031b4a144ae78f0fa4bbccb4aa347e8cb5d568f757faa14bc3379133",
+        strip_prefix = "",
+        appimage = "kicad-10.0.9-x86_64-lite.AppImage",
+    ),
 }
 
 DEFAULT_KICAD_VERSION = "9.0.9"
@@ -58,6 +64,18 @@ _FREEROUTING = struct(
 # repository's release mirrors them, it is first. 3D models are not here: they are
 # several GB (issue #11 notes), and come in their own repositories.
 _LIBS = {
+    "10.0.9": {
+        "symbols": struct(
+            urls = ["https://gitlab.com/kicad/libraries/kicad-symbols/-/archive/10.0.9/kicad-symbols-10.0.9.tar.gz"],
+            sha256 = "a3388fa53de46218ef30f793f03fa06f459b5e474999d4dcb534c70ca23b23c4",
+            strip_prefix = "kicad-symbols-10.0.9",
+        ),
+        "footprints": struct(
+            urls = ["https://gitlab.com/kicad/libraries/kicad-footprints/-/archive/10.0.9/kicad-footprints-10.0.9.tar.gz"],
+            sha256 = "5ac3610ab9474c6409e63a2c235fcc7028c104213c0b77a74315497c96775635",
+            strip_prefix = "kicad-footprints-10.0.9",
+        ),
+    },
     "10.0.8": {
         "symbols": struct(
             urls = ["https://gitlab.com/kicad/libraries/kicad-symbols/-/archive/10.0.8/kicad-symbols-10.0.8.tar.gz"],
@@ -277,21 +295,33 @@ _kicad_linux_repo = repository_rule(
     attrs = {"version": attr.string(mandatory = True)},
 )
 
-def macos_app_problem(version, found):
-    """Why a KiCad.app does not serve this build, or None when it does.
+def _major_minor(v):
+    parts = v.split(".")
+    if len(parts) < 2 or not parts[0].isdigit() or not parts[1].isdigit():
+        return None
+    return (parts[0], parts[1])
+
+def macos_app_check(version, found):
+    """Whether a KiCad.app serves this build, and what to tell the user.
+
+    Same major.minor serves it; a patch difference only warns.
 
     Args:
       version: the KiCad version the build wants.
       found: the app's CFBundleShortVersionString, or None when there is no app.
 
     Returns:
-      A message for the user, or None.
+      A struct: `skip`, True when KiCad targets are skipped, and `message`,
+      a warning for the user or None.
     """
     if found == None:
-        return "KiCad %s is not installed. Install it from %s, or point --repo_env=KICAD_APP at a KiCad.app." % (version, _MACOS_DOWNLOAD)
-    if found != version:
-        return "KiCad.app is %s, but this build wants %s. Install KiCad %s from %s." % (found, version, version, _MACOS_DOWNLOAD)
-    return None
+        return struct(skip = True, message = "KiCad %s is not installed. Install it from %s, or point --repo_env=KICAD_APP at a KiCad.app." % (version, _MACOS_DOWNLOAD))
+    if found == version:
+        return struct(skip = False, message = None)
+    want = _major_minor(version)
+    if want == None or want != _major_minor(found):
+        return struct(skip = True, message = "KiCad.app is %s, but this build wants %s. Install KiCad %s from %s." % (found, version, version, _MACOS_DOWNLOAD))
+    return struct(skip = False, message = "KiCad.app is %s, but this build wants %s; same %s.%s, so it runs. Results may differ from Linux, which runs %s." % (found, version, want[0], want[1], version))
 
 def _plist_version(rctx, plist):
     res = rctx.execute(["/usr/bin/plutil", "-extract", "CFBundleShortVersionString", "raw", "-o", "-", str(plist)])
@@ -306,13 +336,16 @@ def _kicad_macos_repo_impl(rctx):
     found = None
     if rctx.os.name.startswith("mac") and plist.exists:
         found = _plist_version(rctx, plist)
-    problem = macos_app_problem(rctx.attr.version, found)
-    if problem:
+    check = macos_app_check(rctx.attr.version, found)
+    if check.skip:
         # buildifier: disable=print
-        print("WARNING: hdlf_rules_kicad: %s Targets that run KiCad are skipped." % problem)
+        print("WARNING: hdlf_rules_kicad: %s Targets that run KiCad are skipped." % check.message)
         rctx.file("missing", "", executable = True)
-        rctx.file("BUILD.bazel", _MACOS_MISSING_BUILD.format(version = rctx.attr.version, reason = problem))
+        rctx.file("BUILD.bazel", _MACOS_MISSING_BUILD.format(version = rctx.attr.version, reason = check.message))
         return
+    if check.message:
+        # buildifier: disable=print
+        print("WARNING: hdlf_rules_kicad: %s" % check.message)
     rctx.symlink(app, "KiCad.app")
     _fetch_fonts(rctx)
     rctx.file("BUILD.bazel", _MACOS_BUILD.format(version = rctx.attr.version))
@@ -472,7 +505,7 @@ KiCad's 3D model libraries come from a second extension, `models` in
 `@hdlf_rules_kicad//kicad:models.bzl`.
 
 The root module can pick another
-version that hdlf_rules_kicad has a prebuilt for (9.0.9, 10.0.8);
+version that hdlf_rules_kicad has a prebuilt for (9.0.9, 10.0.8, 10.0.9);
 `--repo_env=HDLF_KICAD_VERSION` wins over the tag:
 
 ```starlark
@@ -481,9 +514,9 @@ kicad.toolchain(version = "10.0.8")
 ```
 
 On macOS the toolchain is the host's KiCad.app: `/Applications/KiCad/KiCad.app`,
-or the path in `--repo_env=KICAD_APP`. Its version must be the build's;
-otherwise a warning says what to install, and every target that runs
-KiCad is skipped.
+or the path in `--repo_env=KICAD_APP`. Its major.minor must be the
+build's; a patch difference runs with a warning. Otherwise a warning says
+what to install, and every target that runs KiCad is skipped.
 """,
     tag_classes = {
         "toolchain": tag_class(
