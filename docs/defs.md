@@ -1290,7 +1290,7 @@ The test is visible to the module's root package, where
 <pre>
 load("@hdlf_rules_kicad//kicad:defs.bzl", "kicad_drc_test")
 
-kicad_drc_test(<a href="#kicad_drc_test-name">name</a>, <a href="#kicad_drc_test-pcb">pcb</a>, <a href="#kicad_drc_test-expect">expect</a>, <a href="#kicad_drc_test-kwargs">**kwargs</a>)
+kicad_drc_test(<a href="#kicad_drc_test-name">name</a>, <a href="#kicad_drc_test-pcb">pcb</a>, <a href="#kicad_drc_test-expect">expect</a>, <a href="#kicad_drc_test-fail_on">fail_on</a>, <a href="#kicad_drc_test-kwargs">**kwargs</a>)
 </pre>
 
 Fails if KiCad's design rules check finds a violation.
@@ -1316,6 +1316,7 @@ kicad_drc_test(
 | <a id="kicad_drc_test-name"></a>name |  the test's name.   |  none |
 | <a id="kicad_drc_test-pcb"></a>pcb |  the board (`kicad_pcb`).   |  none |
 | <a id="kicad_drc_test-expect"></a>expect |  empty for a board that must be clean. For a known-bad board (spec T3), a violation type, such as `clearance`: the test then passes only if the report has violations of that type and of no other. `design_rules_not_loaded` is the type of a rule file that KiCad did not read.   |  `""` |
+| <a id="kicad_drc_test-fail_on"></a>fail_on |  `"warning"` (the default) fails on any violation of severity error or warning. `"error"` fails only on violations of severity error; warnings still print. Unconnected items, schematic parity issues and `design_rules_not_loaded` fail either way. `"error"` takes no `expect`.   |  `"warning"` |
 | <a id="kicad_drc_test-kwargs"></a>kwargs |  common test attributes, such as `size` and `tags`.   |  none |
 
 
@@ -1326,7 +1327,7 @@ kicad_drc_test(
 <pre>
 load("@hdlf_rules_kicad//kicad:defs.bzl", "kicad_erc_test")
 
-kicad_erc_test(<a href="#kicad_erc_test-name">name</a>, <a href="#kicad_erc_test-schematic">schematic</a>, <a href="#kicad_erc_test-expect">expect</a>, <a href="#kicad_erc_test-kwargs">**kwargs</a>)
+kicad_erc_test(<a href="#kicad_erc_test-name">name</a>, <a href="#kicad_erc_test-schematic">schematic</a>, <a href="#kicad_erc_test-expect">expect</a>, <a href="#kicad_erc_test-fail_on">fail_on</a>, <a href="#kicad_erc_test-kwargs">**kwargs</a>)
 </pre>
 
 Fails if KiCad's electrical rules check finds a violation.
@@ -1351,6 +1352,7 @@ kicad_erc_test(
 | <a id="kicad_erc_test-name"></a>name |  the test's name.   |  none |
 | <a id="kicad_erc_test-schematic"></a>schematic |  the schematic (`kicad_schematic`).   |  none |
 | <a id="kicad_erc_test-expect"></a>expect |  empty for a schematic that must be clean. For a known-bad schematic (spec T3), a violation type, such as `pin_not_connected`: the test then passes only if the report has violations of that type and of no other.   |  `""` |
+| <a id="kicad_erc_test-fail_on"></a>fail_on |  `"warning"` (the default) fails on any violation of severity error or warning. `"error"` fails only on violations of severity error; warnings still print. `"error"` takes no `expect`.   |  `"warning"` |
 | <a id="kicad_erc_test-kwargs"></a>kwargs |  common test attributes, such as `size` and `tags`.   |  none |
 
 
