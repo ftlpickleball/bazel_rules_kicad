@@ -1,0 +1,5 @@
+(version 1)
+# Known bad, warnings only: the drc/ rule at severity warning.
+(rule "wide_clearance"
+  (severity warning)
+  (constraint clearance (min 1.5mm)))

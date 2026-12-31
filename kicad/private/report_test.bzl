@@ -14,6 +14,25 @@ _FORWARDED = [
     "visibility",
 ]
 
+FAIL_ON_DOC = """`"warning"` (the default) fails on any violation of severity error or
+        warning. `"error"` fails only on violations of severity error; warnings
+        still print. Unconnected items, schematic parity issues and
+        `design_rules_not_loaded` fail either way. `"error"` takes no `expect`."""
+
+# %s is the target's label.
+EXPECT_FAIL_ON_ERROR = "%s: expect does not combine with fail_on = \"error\": a known-bad design must fail on its expected violation whatever its severity"
+
+def check_fail_on(name, expect, fail_on):
+    """Fails at load time on `expect` with `fail_on = "error"`.
+
+    Args:
+      name: the test's name.
+      expect: the test's `expect`.
+      fail_on: the test's `fail_on`.
+    """
+    if expect and fail_on == "error":
+        fail(EXPECT_FAIL_ON_ERROR % name)
+
 def forwarded_attrs(kwargs):
     """Returns the test's attributes that its report target also takes.
 
@@ -48,6 +67,12 @@ def _report_test_impl(ctx):
         "REPORT": _rlocation_path(ctx, ctx.file.report),
         "REPORT_EXPECT": ctx.attr.expect,
     }
+    if ctx.attr.fail_on == "error":
+        if ctx.attr.expect:
+            fail(EXPECT_FAIL_ON_ERROR % ctx.label)
+
+        # Set only when not the default, so default tests keep their environment.
+        env["REPORT_FAIL_ON"] = "error"
     if len(ctx.files.canary) > 1 or [f for f in ctx.files.canary if f.extension != "json"]:
         fail("%s: canary must be at most one .json report; it is %s" % (ctx.label, ctx.files.canary))
     if ctx.files.canary:
@@ -72,6 +97,11 @@ raw_kicad_report_test = rule(
         ),
         "expect": attr.string(
             doc = "Empty: no violations allowed. Else a violation type the report must have.",
+        ),
+        "fail_on": attr.string(
+            doc = FAIL_ON_DOC,
+            default = "warning",
+            values = ["warning", "error"],
         ),
         "canary": attr.label(
             doc = "The DRC canary report, if any: it must have the canary rule's violation. " +

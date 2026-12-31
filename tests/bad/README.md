@@ -8,6 +8,7 @@ if KiCad 9.0.9 reports that fault and no other.
 |---|---|---|---|
 | `erc/` | `power.kicad_sch` lacks the wire from R1 to D1 | `:erc_test` | 2 × `pin_not_connected` (R1 pin 2, D1 pin A) |
 | `drc/` | `main.kicad_dru` asks for 1.5 mm between nets | `:drc_test` | 6 × `clearance` |
+| `warn/` | `main.kicad_dru` is the `drc/` rule at severity warning, on the `drc/` board | `:warn_test` (`expect`), `:warn_fail_on_error_test` (`fail_on = "error"`, passes) | `clearance` warnings only (7 on KiCad 10.0.9) |
 | `parity/` | `main.kicad_pcb` lacks D1 and its two tracks | `:parity_test` | 1 × `missing_footprint` (D1) |
 
 The other files are copies of the e2e design. A broken rule file, which

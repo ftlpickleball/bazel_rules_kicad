@@ -45,6 +45,29 @@ kicad_drc_test(
     pcb = ":drc_pcb",
 )
 
+# Warnings only: the drc/ board, its clearance rule at severity warning.
+# The default fail_on reports and fails on them; fail_on = "error" passes.
+kicad_pcb(
+    name = "warn_pcb",
+    board = "drc/main.kicad_pcb",
+    design_rules = "warn/main.kicad_dru",
+    schematic = ":drc_sch",
+)
+
+kicad_drc_test(
+    name = "warn_test",
+    size = "small",
+    expect = "clearance",
+    pcb = ":warn_pcb",
+)
+
+kicad_drc_test(
+    name = "warn_fail_on_error_test",
+    size = "small",
+    fail_on = "error",
+    pcb = ":warn_pcb",
+)
+
 # Parity: D1 and its two tracks are gone from the board, so the board no
 # longer matches its schematic.
 kicad_schematic(
