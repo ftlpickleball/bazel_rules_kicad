@@ -12,7 +12,11 @@
 //   - REPORT_EXPECT: empty for a design that must be clean, or a violation
 //     type (such as pin_not_connected) for a known-bad design (spec T3),
 //     which then must have violations of that type and of no other, so a
-//     second, unintended problem cannot hide behind the expected one.
+//     second, unintended problem cannot hide behind the expected one;
+//   - REPORT_FAIL_ON: "warning" (or empty) fails on any violation; "error"
+//     fails only on violations of severity error, and on every unconnected
+//     item, parity issue and design_rules_not_loaded. Warnings still print.
+//     It takes no REPORT_EXPECT.
 //
 // Entries with severity "exclusion" (marked as excluded in the design)
 // or "ignore" do not count.
@@ -170,9 +174,26 @@ var NotLoaded = Violation{
 	Description: "KiCad did not read the design rules (.kicad_dru): the canary rule appended to them had no effect. Check the rule file's syntax; KiCad drops a file it cannot read without a word (https://gitlab.com/kicad/code/kicad/-/work_items/25848).",
 }
 
-// Check returns the test's message and exit status. canary is the canary
-// report, or nil when the board has no design rules.
-func Check(b []byte, expect string, canary ...[]byte) (string, int) {
+// Fails reports whether v fails the test under failOn ("warning" or "error").
+// Unconnected items and parity issues fail whatever their severity.
+func Fails(v Violation, failOn string) bool {
+	return failOn != "error" || v.Kind != "violation" || v.Severity == "error"
+}
+
+// Check returns the test's message and exit status. failOn is "warning"
+// (or empty) or "error"; canary is the canary report, or nil when the board
+// has no design rules.
+func Check(b []byte, expect, failOn string, canary ...[]byte) (string, int) {
+	switch failOn {
+	case "", "warning":
+		failOn = "warning"
+	case "error":
+		if expect != "" {
+			return "reportcheck: REPORT_EXPECT does not combine with REPORT_FAIL_ON=error", 2
+		}
+	default:
+		return fmt.Sprintf("reportcheck: REPORT_FAIL_ON must be warning or error; it is %q", failOn), 2
+	}
 	kind, vs, err := Parse(b)
 	if err != nil {
 		return "reportcheck: " + err.Error(), 2
@@ -187,6 +208,21 @@ func Check(b []byte, expect string, canary ...[]byte) (string, int) {
 		}
 	}
 	msg := Summary(kind, vs)
+	if failOn == "error" {
+		failing := 0
+		for _, v := range vs {
+			if Fails(v, failOn) {
+				failing++
+			}
+		}
+		if failing > 0 {
+			return msg + fmt.Sprintf("the design must have no errors (fail_on = error); it has %d", failing), 1
+		}
+		if len(vs) > 0 {
+			return msg + fmt.Sprintf("%d warnings, which fail_on = error allows", len(vs)), 0
+		}
+		return msg, 0
+	}
 	if expect == "" {
 		if len(vs) > 0 {
 			return msg + "the design must have no violations", 1
@@ -213,7 +249,7 @@ func Check(b []byte, expect string, canary ...[]byte) (string, int) {
 
 // Run is the test: it reads the report at srcdir/report (and the canary
 // report, when set), keeps copies in outdir (when set), and checks them.
-func Run(srcdir, report, outdir, expect string, canaryReport ...string) (string, int) {
+func Run(srcdir, report, outdir, expect, failOn string, canaryReport ...string) (string, int) {
 	if srcdir == "" || report == "" {
 		return "reportcheck: TEST_SRCDIR and REPORT must be set; run it as a test", 2
 	}
@@ -241,11 +277,11 @@ func Run(srcdir, report, outdir, expect string, canaryReport ...string) (string,
 			}
 		}
 	}
-	return Check(b, expect, canary)
+	return Check(b, expect, failOn, canary)
 }
 
 func main() {
-	msg, code := Run(os.Getenv("TEST_SRCDIR"), os.Getenv("REPORT"), os.Getenv("TEST_UNDECLARED_OUTPUTS_DIR"), os.Getenv("REPORT_EXPECT"), os.Getenv("CANARY_REPORT"))
+	msg, code := Run(os.Getenv("TEST_SRCDIR"), os.Getenv("REPORT"), os.Getenv("TEST_UNDECLARED_OUTPUTS_DIR"), os.Getenv("REPORT_EXPECT"), os.Getenv("REPORT_FAIL_ON"), os.Getenv("CANARY_REPORT"))
 	fmt.Println(msg)
 	os.Exit(code)
 }

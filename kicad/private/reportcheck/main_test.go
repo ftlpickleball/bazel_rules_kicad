@@ -73,13 +73,13 @@ func TestCheck(t *testing.T) {
 		{"bad_drc.json", "clearance", 1, "expected a clearance violation"},
 		{"clean_erc.json", "pin_not_connected", 1, "expected a pin_not_connected violation"},
 	} {
-		msg, code := Check(read(t, c.file), c.expect)
+		msg, code := Check(read(t, c.file), c.expect, "")
 		if code != c.code || !strings.Contains(msg, c.says) {
 			t.Errorf("%s expect %q: code %d, want %d; message:\n%s", c.file, c.expect, code, c.code, msg)
 		}
 	}
 	for _, bad := range []string{"{", `{"$schema": "https://example.com/x.json"}`} {
-		if _, code := Check([]byte(bad), ""); code != 2 {
+		if _, code := Check([]byte(bad), "", ""); code != 2 {
 			t.Errorf("%q: want exit 2", bad)
 		}
 	}
@@ -102,7 +102,7 @@ func TestExclusionsDoNotCount(t *testing.T) {
 	r := `{"$schema": "https://schemas.kicad.org/drc.v1.json", "violations": [
 		{"severity": "exclusion", "type": "clearance", "description": "x", "items": []},
 		{"severity": "ignore", "type": "clearance", "description": "x", "items": []}]}`
-	if msg, code := Check([]byte(r), ""); code != 0 {
+	if msg, code := Check([]byte(r), "", ""); code != 0 {
 		t.Errorf("code %d: %s", code, msg)
 	}
 }
@@ -112,16 +112,16 @@ func TestRun(t *testing.T) {
 	src, out := t.TempDir(), t.TempDir()
 	os.MkdirAll(src+"/_main/pkg", 0o755)
 	os.WriteFile(src+"/_main/pkg/erc.json", read(t, "clean_erc.json"), 0o644)
-	if msg, code := Run(src, "_main/pkg/erc.json", out, ""); code != 0 {
+	if msg, code := Run(src, "_main/pkg/erc.json", out, "", ""); code != 0 {
 		t.Errorf("clean: %d %s", code, msg)
 	}
 	if b, err := os.ReadFile(out + "/erc.json"); err != nil || len(b) == 0 {
 		t.Errorf("no copy in the outputs directory: %v", err)
 	}
-	if _, code := Run(src, "_main/pkg/missing.json", "", ""); code != 2 {
+	if _, code := Run(src, "_main/pkg/missing.json", "", "", ""); code != 2 {
 		t.Error("a missing report must exit 2")
 	}
-	if _, code := Run("", "x", "", ""); code != 2 {
+	if _, code := Run("", "x", "", "", ""); code != 2 {
 		t.Error("no TEST_SRCDIR must exit 2")
 	}
 }
@@ -152,7 +152,7 @@ func TestCanary(t *testing.T) {
 		{read(t, "canary_dropped.json"), "design_rules_not_loaded", 0, "as expected"},
 		{read(t, "canary_loaded.json"), "design_rules_not_loaded", 1, "expected a design_rules_not_loaded violation"},
 	} {
-		msg, code := Check(clean, c.expect, c.canary)
+		msg, code := Check(clean, c.expect, "", c.canary)
 		if code != c.code || !strings.Contains(msg, c.says) {
 			t.Errorf("expect %q: code %d, want %d:\n%s", c.expect, code, c.code, msg)
 		}
@@ -167,7 +167,7 @@ func TestRunWithCanary(t *testing.T) {
 	os.WriteFile(src+"/_main/pkg/canary.json", read(t, "clean_drc.json"), 0o644)
 	os.WriteFile(src+"/_main/pkg/c.json", read(t, "canary_dropped.json"), 0o644)
 	// A main report named canary.json must not be overwritten.
-	msg, code := Run(src, "_main/pkg/canary.json", out, "", "_main/pkg/c.json")
+	msg, code := Run(src, "_main/pkg/canary.json", out, "", "", "_main/pkg/c.json")
 	if code != 1 || !strings.Contains(msg, "design_rules_not_loaded") {
 		t.Errorf("dropped canary: %d %s", code, msg)
 	}
@@ -176,7 +176,55 @@ func TestRunWithCanary(t *testing.T) {
 	if string(main) != string(read(t, "clean_drc.json")) || string(kept) != string(read(t, "canary_dropped.json")) {
 		t.Error("the outputs directory does not hold both reports under their own names")
 	}
-	if _, code := Run(src, "_main/pkg/canary.json", "", "", "_main/pkg/missing.json"); code != 2 {
+	if _, code := Run(src, "_main/pkg/canary.json", "", "", "", "_main/pkg/missing.json"); code != 2 {
 		t.Error("a missing canary report must exit 2")
+	}
+}
+
+// fail_on = "error": warnings print but pass; errors, unconnected items,
+// parity issues and a dropped rule file fail in both modes.
+func TestFailOn(t *testing.T) {
+	drc := func(body string) []byte {
+		return []byte(`{"$schema": "https://schemas.kicad.org/drc.v1.json", ` + body + `}`)
+	}
+	warnOnly := drc(`"violations": [{"severity": "warning", "type": "clearance", "description": "w", "items": []}]`)
+	oneError := drc(`"violations": [
+		{"severity": "warning", "type": "clearance", "description": "w", "items": []},
+		{"severity": "error", "type": "track_width", "description": "e", "items": []}]`)
+	parityWarn := drc(`"schematic_parity": [{"severity": "warning", "type": "extra_footprint", "description": "p", "items": []}]`)
+	clean := read(t, "clean_drc.json")
+	dropped := read(t, "canary_dropped.json")
+	for _, c := range []struct {
+		name, failOn string
+		report       []byte
+		canary       []byte
+		code         int
+		says         string
+	}{
+		{"warnings only, error", "error", warnOnly, nil, 0, "1 warnings, which fail_on = error allows"},
+		{"warnings only, warning", "warning", warnOnly, nil, 1, "the design must have no violations"},
+		{"warnings only, default", "", warnOnly, nil, 1, "the design must have no violations"},
+		{"ERC warnings only, error", "error", read(t, "bad_erc.json"), nil, 0, "9  warning lib_symbol_issues"},
+		{"ERC warnings only, warning", "warning", read(t, "bad_erc.json"), nil, 1, "9  warning lib_symbol_issues"},
+		{"one error, error", "error", oneError, nil, 1, "it has 1"},
+		{"one error, warning", "warning", oneError, nil, 1, "the design must have no violations"},
+		{"unconnected, error", "error", read(t, "unconnected_drc.json"), nil, 1, "unconnected_items"},
+		{"unconnected, warning", "warning", read(t, "unconnected_drc.json"), nil, 1, "unconnected_items"},
+		{"parity warning, error", "error", parityWarn, nil, 1, "it has 1"},
+		{"parity warning, warning", "warning", parityWarn, nil, 1, "the design must have no violations"},
+		{"canary dropped, error", "error", clean, dropped, 1, "design_rules_not_loaded"},
+		{"canary dropped, warning", "warning", clean, dropped, 1, "design_rules_not_loaded"},
+		{"canary loaded, error", "error", clean, read(t, "canary_loaded.json"), 0, "no violations"},
+	} {
+		msg, code := Check(c.report, "", c.failOn, c.canary)
+		if code != c.code || !strings.Contains(msg, c.says) {
+			t.Errorf("%s: code %d, want %d; message:\n%s", c.name, code, c.code, msg)
+		}
+	}
+	if msg, code := Check(warnOnly, "clearance", "error"); code != 2 || !strings.Contains(msg, "does not combine") {
+		t.Errorf("expect with fail_on = error: code %d: %s", code, msg)
+	}
+	if msg, code := Check(warnOnly, "", "info"); code != 2 || !strings.Contains(msg, "must be warning or error") {
+		t.Errorf("bad fail_on: code %d: %s", code, msg)
 	}
 }

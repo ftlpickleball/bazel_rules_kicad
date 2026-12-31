@@ -3,7 +3,7 @@
 
 load(":design.bzl", "KicadPcbInfo")
 load(":normalize.bzl", "NORMALIZE_TOOLCHAIN_TYPE", "normalize")
-load(":report_test.bzl", "forwarded_attrs", "raw_kicad_report_test")
+load(":report_test.bzl", "check_fail_on", "forwarded_attrs", "raw_kicad_report_test")
 load(":run_tool.bzl", "HELPERS_TOOLCHAIN_TYPE", "RUN_TOOL_TOOLCHAINS", "run_tool")
 
 _KICAD = Label("//kicad:toolchain_type")
@@ -115,7 +115,7 @@ rule appended; that report is the output group `canary`, and
     toolchains = [_KICAD, NORMALIZE_TOOLCHAIN_TYPE] + RUN_TOOL_TOOLCHAINS,
 )
 
-def kicad_drc_test(name, pcb, expect = "", **kwargs):
+def kicad_drc_test(name, pcb, expect = "", fail_on = "warning", **kwargs):
     """Fails if KiCad's design rules check finds a violation.
 
     The check covers the board's design rules, unconnected items and, when
@@ -138,8 +138,14 @@ def kicad_drc_test(name, pcb, expect = "", **kwargs):
         passes only if the report has violations of that type and of no
         other. `design_rules_not_loaded` is the type of a rule file that
         KiCad did not read.
+      fail_on: `"warning"` (the default) fails on any violation of severity
+        error or warning. `"error"` fails only on violations of severity
+        error; warnings still print. Unconnected items, schematic parity
+        issues and `design_rules_not_loaded` fail either way. `"error"`
+        takes no `expect`.
       **kwargs: common test attributes, such as `size` and `tags`.
     """
+    check_fail_on(name, expect, fail_on)
     common = forwarded_attrs(kwargs)
     kicad_drc_report(
         name = name + "_report",
@@ -161,5 +167,6 @@ def kicad_drc_test(name, pcb, expect = "", **kwargs):
         report = ":" + name + "_report",
         canary = ":" + name + "_canary",
         expect = expect,
+        fail_on = fail_on,
         **kwargs
     )

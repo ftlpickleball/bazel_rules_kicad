@@ -3,7 +3,7 @@
 
 load(":design.bzl", "KicadSchematicInfo")
 load(":normalize.bzl", "NORMALIZE_TOOLCHAIN_TYPE", "normalize")
-load(":report_test.bzl", "forwarded_attrs", "raw_kicad_report_test")
+load(":report_test.bzl", "check_fail_on", "forwarded_attrs", "raw_kicad_report_test")
 load(":run_tool.bzl", "RUN_TOOL_TOOLCHAINS", "run_tool")
 
 _KICAD = Label("//kicad:toolchain_type")
@@ -59,7 +59,7 @@ date is removed (spec D2), so the same schematic gives the same bytes.
     toolchains = [_KICAD, NORMALIZE_TOOLCHAIN_TYPE] + RUN_TOOL_TOOLCHAINS,
 )
 
-def kicad_erc_test(name, schematic, expect = "", **kwargs):
+def kicad_erc_test(name, schematic, expect = "", fail_on = "warning", **kwargs):
     """Fails if KiCad's electrical rules check finds a violation.
 
     It makes `<name>_report`, the ERC report (`kicad_erc_report`), and a
@@ -80,8 +80,12 @@ def kicad_erc_test(name, schematic, expect = "", **kwargs):
         schematic (spec T3), a violation type, such as
         `pin_not_connected`: the test then passes only if the report has
         violations of that type and of no other.
+      fail_on: `"warning"` (the default) fails on any violation of severity
+        error or warning. `"error"` fails only on violations of severity
+        error; warnings still print. `"error"` takes no `expect`.
       **kwargs: common test attributes, such as `size` and `tags`.
     """
+    check_fail_on(name, expect, fail_on)
 
     # The report gets the test's common attributes that decide where and
     # whether it builds.
@@ -96,5 +100,6 @@ def kicad_erc_test(name, schematic, expect = "", **kwargs):
         name = name,
         report = ":" + name + "_report",
         expect = expect,
+        fail_on = fail_on,
         **kwargs
     )
